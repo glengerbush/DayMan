@@ -17,6 +17,8 @@
   let { snapshot }: Props = $props();
 
   const hours = Array.from({ length: 24 }, (_, hour) => hour);
+  // Ignore tiny movements at the pivot, where the angle is unstable.
+  const pivotRadius = 10;
 
   let handEnd = $derived(
     point(snapshot.referenceMinute, snapshot.geometry.handEndRadius)
@@ -34,13 +36,14 @@
     snapshot.arcs.find((arc) => arc.kind === 'moon')
   );
   let hoverMinute = $state<number | null>(null);
+  let dragPointer = $state<number | null>(null);
   let clockPopover = $state<ClockPopover | null>(null);
   let hoverHand = $derived.by(() => {
     if (hoverMinute === null) return null;
     return {
       start: point(hoverMinute, 64),
       end: point(hoverMinute, 160),
-      label: point(hoverMinute, 170),
+      label: point(hoverMinute, snapshot.geometry.hourLabelRadius),
       time: formatDialMinute(hoverMinute)
     };
   });
@@ -101,9 +104,27 @@
     };
   }
 
+  function startDrag(event: PointerEvent): void {
+    if (!event.isPrimary || event.button !== 0 || dragPointer !== null) return;
+    const position = pointerPosition(event);
+    if (!position || position.distance > snapshot.geometry.center) return;
+
+    (event.currentTarget as SVGSVGElement).setPointerCapture(event.pointerId);
+    dragPointer = event.pointerId;
+    updateMinute(position);
+  }
+
   function handlePointerMove(event: PointerEvent): void {
     const position = pointerPosition(event);
     if (!position) return;
+
+    if (dragPointer !== null) {
+      if (event.pointerId !== dragPointer) return;
+      updateMinute(position);
+      clockPopover = null;
+      return;
+    }
+    if (event.pointerType === 'touch') return;
 
     if (clockPopover) {
       clockPopover = {
@@ -118,6 +139,12 @@
       return;
     }
 
+    updateMinute(position);
+  }
+
+  function updateMinute(position: { x: number; y: number; distance: number }): void {
+    if (position.distance < pivotRadius) return;
+
     const angle =
       Math.atan2(
         position.y - snapshot.geometry.center,
@@ -127,7 +154,14 @@
     hoverMinute = Math.round((normalizedAngle / (Math.PI * 2)) * 1440) % 1440;
   }
 
+  function endDrag(event: PointerEvent): void {
+    if (event.pointerId !== dragPointer) return;
+    dragPointer = null;
+    clearClockHover();
+  }
+
   function clearClockHover(): void {
+    if (dragPointer !== null) return;
     hoverMinute = null;
     clockPopover = null;
   }
@@ -140,7 +174,11 @@
     role="img"
     aria-label={snapshot.accessibilityText}
     aria-describedby="dial-description"
+    onpointerdown={startDrag}
     onpointermove={handlePointerMove}
+    onpointerup={endDrag}
+    onpointercancel={endDrag}
+    onlostpointercapture={endDrag}
     onpointerleave={clearClockHover}
   >
     <desc id="dial-description">
@@ -264,19 +302,6 @@
       />
     {/each}
 
-    {#if hoverHand}
-      <line
-        x1={hoverHand.start.x}
-        y1={hoverHand.start.y}
-        x2={hoverHand.end.x}
-        y2={hoverHand.end.y}
-        class="hover-hand"
-      />
-      <text x={hoverHand.label.x} y={hoverHand.label.y} class="hover-time">
-        {hoverHand.time}
-      </text>
-    {/if}
-
     <line
       x1={handStart.x}
       y1={handStart.y}
@@ -292,6 +317,25 @@
     >
       <MoonPhase phaseAngle={snapshot.moon.phaseAngle} id="dial-moon" />
     </g>
+
+    {#if hoverHand}
+      <line
+        x1={hoverHand.start.x}
+        y1={hoverHand.start.y}
+        x2={hoverHand.end.x}
+        y2={hoverHand.end.y}
+        class="hover-hand"
+        class:scrubbing={dragPointer !== null}
+      />
+      <text
+        x={hoverHand.label.x}
+        y={hoverHand.label.y}
+        class="hover-time"
+        class:scrubbing={dragPointer !== null}
+      >
+        {hoverHand.time}
+      </text>
+    {/if}
 
     <circle
       cx={snapshot.geometry.center}
@@ -333,6 +377,8 @@
     width: 100%;
     height: auto;
     overflow: visible;
+    user-select: none;
+    touch-action: pinch-zoom;
   }
 
   .outer-shadow {
@@ -455,6 +501,13 @@
     pointer-events: none;
   }
 
+  .hover-hand.scrubbing {
+    stroke: #edf2f7;
+    stroke-width: 2;
+    stroke-linecap: round;
+    stroke-dasharray: 1 5;
+  }
+
   .hover-time {
     fill: #dce6ef;
     stroke: #101a2d;
@@ -467,6 +520,13 @@
     dominant-baseline: central;
     letter-spacing: 0.03em;
     pointer-events: none;
+  }
+
+  .hover-time.scrubbing {
+    font-size: 14px;
+    stroke-width: 6px;
+    stroke-linejoin: round;
+    fill: #fff;
   }
 
   .astronomical-arc,
