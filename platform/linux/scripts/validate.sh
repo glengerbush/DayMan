@@ -97,6 +97,12 @@ check_widget_selection() {
 
 check_tauri_files() {
   local config="$linux_dir/src-tauri/tauri.conf.json"
+  # linuxdeploy picks the first desktop file. Only Tauri's generated entry
+  # references the icon bundled in the AppImage.
+  if jq -e '.bundle.linux.appimage.files | keys | any(endswith(".desktop"))' "$config" >/dev/null; then
+    echo "AppImage must use only Tauri's generated desktop entry" >&2
+    return 1
+  fi
   local sources
   sources=$(jq -r '
     .bundle.linux |

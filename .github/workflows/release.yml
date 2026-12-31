@@ -105,6 +105,11 @@ jobs:
           cp \
             .dayman-release-tooling/platform/linux/scripts/package-native.sh \
             platform/linux/scripts/package-native.sh
+          # Apply current AppImage packaging rules without replacing the tagged app config.
+          config=platform/linux/src-tauri/tauri.conf.json
+          jq -s '.[0].bundle.linux.appimage.files = .[1].bundle.linux.appimage.files | .[0]' \
+            "$config" ".dayman-release-tooling/$config" > "$RUNNER_TEMP/tauri.conf.json"
+          mv "$RUNNER_TEMP/tauri.conf.json" "$config"
 
       - name: Set up Node.js
         uses: actions/setup-node@v6

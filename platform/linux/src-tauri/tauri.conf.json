@@ -57,7 +57,6 @@
       "appimage": {
         "bundleMediaFramework": false,
         "files": {
-          "/usr/share/applications/com.dayman.DayMan.desktop": "../packaging/shared/com.dayman.DayMan.desktop",
           "/usr/share/dayman/widgets/plasma/org.dayman.DayMan": "../plasma/org.dayman.DayMan",
           "/usr/share/dayman/widgets/gnome/dayman@dayman.app": "../gnome/dayman@dayman.app",
           "/usr/share/dayman/install-widgets.sh": "../scripts/install-widgets.sh"
