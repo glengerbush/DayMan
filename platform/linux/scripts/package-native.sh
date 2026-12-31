@@ -25,11 +25,13 @@ npm run build:native
 cd "$linux_dir"
 cargo tauri build \
   --ci \
+  --verbose \
   --bundles "$bundles" \
   --config "{\"version\":\"$version\"}"
 
 mkdir -p "$output_dir"
-find "$linux_dir/src-tauri/target/release/bundle" -maxdepth 3 -type f \
+# Tauri also stages linuxdeploy helper AppImages under appimage/tools/.
+find "$linux_dir/src-tauri/target/release/bundle" -maxdepth 2 -type f \
   \( -name '*.deb' -o -name '*.rpm' -o -name '*.AppImage' \) \
   -exec cp -v '{}' "$output_dir/" \;
 
